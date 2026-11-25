@@ -24,7 +24,13 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "NYC-Transit uses your location to show how close you are to your selected stops."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
