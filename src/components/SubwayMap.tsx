@@ -16,8 +16,15 @@ const NYC_REGION: Region = {
   longitudeDelta: 0.35,
 };
 
-type Route = { color: string; name: string };
-export type StationProperties = { stopId: string; name: string; routes: Route[] };
+type Route = { id: string; color: string; name: string };
+type Platform = { stopId: string; suffix: 'N' | 'S'; compass: 'N' | 'E' | 'S' | 'W' };
+export type StationProperties = {
+  stopId: string;
+  memberStopIds: string[];
+  name: string;
+  routes: Route[];
+  platforms: Platform[];
+};
 type StationFeature = { type: 'Feature'; geometry: Point; properties: StationProperties };
 
 const stations = (stationsGeoJson as FeatureCollection<Point, StationProperties>).features as StationFeature[];
