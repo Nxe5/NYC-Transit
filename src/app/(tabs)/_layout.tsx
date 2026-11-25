@@ -1,7 +1,8 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { theme } from '@/constants/theme';
+import { useTheme } from '@/constants/theme';
+import ThemeToggleButton from '@/components/ThemeToggleButton';
 
 function tabIcon(name: keyof typeof Ionicons.glyphMap) {
   return ({ color, size }: { color: unknown; size: number }) => (
@@ -10,11 +11,14 @@ function tabIcon(name: keyof typeof Ionicons.glyphMap) {
 }
 
 export default function TabsLayout() {
+  const theme = useTheme();
+
   return (
     <Tabs
       screenOptions={{
         headerStyle: { backgroundColor: theme.surface },
         headerTintColor: theme.text,
+        headerLeft: () => <ThemeToggleButton />,
         tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border },
         tabBarActiveTintColor: theme.tint,
         tabBarInactiveTintColor: theme.textMuted,

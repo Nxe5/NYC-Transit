@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Geojson, Marker, type Region } from 'react-native-maps';
 import type { FeatureCollection, LineString, Point } from 'geojson';
@@ -7,6 +7,7 @@ import linesGeoJson from '@/assets/gtfs-static/subway-lines.json';
 import stationsGeoJson from '@/assets/gtfs-static/subway-stations.json';
 import StationMarker from '@/components/StationMarker';
 import Compass from '@/components/Compass';
+import { useTheme } from '@/constants/theme';
 
 const NYC_REGION: Region = {
   latitude: 40.7128,
@@ -16,11 +17,21 @@ const NYC_REGION: Region = {
 };
 
 type Route = { color: string; name: string };
-type StationProperties = { stopId: string; name: string; routes: Route[] };
+export type StationProperties = { stopId: string; name: string; routes: Route[] };
 type StationFeature = { type: 'Feature'; geometry: Point; properties: StationProperties };
 
 const stations = (stationsGeoJson as FeatureCollection<Point, StationProperties>).features as StationFeature[];
 const lines = linesGeoJson as FeatureCollection<LineString>;
+
+// Zoomed out (whole-city view, large latitudeDelta) -> tiny plain dots so the map
+// isn't cluttered. Zoomed in (street level, small latitudeDelta) -> larger circles
+// with per-route interchange wedges.
+function tierForDelta(delta: number) {
+  if (delta > 0.15) return { size: 5, simple: true };
+  if (delta > 0.05) return { size: 8, simple: true };
+  if (delta > 0.015) return { size: 13, simple: false };
+  return { size: 20, simple: false };
+}
 
 type Props = {
   selectedStopIds: Set<string>;
@@ -28,7 +39,9 @@ type Props = {
 };
 
 export default function SubwayMap({ selectedStopIds, onToggleStation }: Props) {
+  const theme = useTheme();
   const stationMarkers = useMemo(() => stations, []);
+  const [tier, setTier] = useState(() => tierForDelta(NYC_REGION.latitudeDelta));
 
   return (
     <View style={styles.container}>
@@ -38,7 +51,8 @@ export default function SubwayMap({ selectedStopIds, onToggleStation }: Props) {
         showsUserLocation
         showsMyLocationButton
         showsCompass={false}
-        userInterfaceStyle="dark"
+        userInterfaceStyle={theme.mode}
+        onRegionChangeComplete={(region) => setTier(tierForDelta(region.latitudeDelta))}
       >
         <Geojson geojson={lines} strokeWidth={3} />
         {stationMarkers.map((station) => {
@@ -46,14 +60,20 @@ export default function SubwayMap({ selectedStopIds, onToggleStation }: Props) {
           const selected = selectedStopIds.has(station.properties.stopId);
           return (
             <Marker
-              key={`${station.properties.stopId}-${selected}`}
+              key={`${station.properties.stopId}-${selected}-${tier.size}`}
               coordinate={{ latitude: lat, longitude: lon }}
               title={station.properties.name}
               anchor={{ x: 0.5, y: 0.5 }}
               tracksViewChanges={false}
               onPress={() => onToggleStation(station.properties)}
             >
-              <StationMarker routes={station.properties.routes} selected={selected} />
+              <StationMarker
+                routes={station.properties.routes}
+                selected={selected}
+                size={tier.size}
+                simple={tier.simple}
+                outlineColor={theme.mapMarkerOutline}
+              />
             </Marker>
           );
         })}
