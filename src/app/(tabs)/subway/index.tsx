@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import SubwayMap from '@/components/SubwayMap';
 import { useUserLocation } from '@/hooks/useUserLocation';
+import { theme } from '@/constants/theme';
 
 type Station = { stopId: string; name: string };
 
@@ -48,33 +49,35 @@ export default function SubwayScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: theme.background },
   banner: {
     position: 'absolute',
     top: 12,
     left: 12,
     right: 12,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: 'rgba(28,28,30,0.9)',
     borderRadius: 8,
     padding: 10,
   },
-  bannerText: { color: 'white', fontSize: 13, textAlign: 'center' },
+  bannerText: { color: theme.text, fontSize: 13, textAlign: 'center' },
   selectionPanel: {
     position: 'absolute',
     bottom: 12,
     left: 12,
     right: 12,
     maxHeight: 160,
-    backgroundColor: 'white',
+    backgroundColor: theme.surface,
     borderRadius: 12,
     padding: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.border,
     shadowColor: '#000',
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.4,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  selectionTitle: { fontWeight: '600', marginBottom: 6 },
+  selectionTitle: { fontWeight: '600', marginBottom: 6, color: theme.text },
   selectionList: { maxHeight: 110 },
-  selectionItem: { paddingVertical: 4, fontSize: 14 },
+  selectionItem: { paddingVertical: 4, fontSize: 14, color: theme.text },
 });

@@ -1,15 +1,5 @@
-import { View, Text, StyleSheet } from 'react-native';
+import PlaceholderScreen from '@/components/PlaceholderScreen';
 
 export default function AlertsScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Alerts</Text>
-      <Text>Fired-notification history lands here in Phase 4.</Text>
-    </View>
-  );
+  return <PlaceholderScreen title="Alerts" note="Fired-notification history lands here in Phase 4." />;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  title: { fontSize: 20, fontWeight: '600' },
-});

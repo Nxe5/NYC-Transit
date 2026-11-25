@@ -1,15 +1,5 @@
-import { View, Text, StyleSheet } from 'react-native';
+import PlaceholderScreen from '@/components/PlaceholderScreen';
 
 export default function RailScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Rail</Text>
-      <Text>LIRR / Metro-North arrivals land here in Phase 3.</Text>
-    </View>
-  );
+  return <PlaceholderScreen title="Rail" note="LIRR / Metro-North arrivals land here in Phase 3." />;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  title: { fontSize: 20, fontWeight: '600' },
-});

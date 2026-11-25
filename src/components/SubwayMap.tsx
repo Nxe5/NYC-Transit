@@ -5,6 +5,8 @@ import type { FeatureCollection, LineString, Point } from 'geojson';
 
 import linesGeoJson from '@/assets/gtfs-static/subway-lines.json';
 import stationsGeoJson from '@/assets/gtfs-static/subway-stations.json';
+import StationMarker from '@/components/StationMarker';
+import Compass from '@/components/Compass';
 
 const NYC_REGION: Region = {
   latitude: 40.7128,
@@ -13,7 +15,8 @@ const NYC_REGION: Region = {
   longitudeDelta: 0.35,
 };
 
-type StationProperties = { stopId: string; name: string };
+type Route = { color: string; name: string };
+type StationProperties = { stopId: string; name: string; routes: Route[] };
 type StationFeature = { type: 'Feature'; geometry: Point; properties: StationProperties };
 
 const stations = (stationsGeoJson as FeatureCollection<Point, StationProperties>).features as StationFeature[];
@@ -25,29 +28,37 @@ type Props = {
 };
 
 export default function SubwayMap({ selectedStopIds, onToggleStation }: Props) {
-  // Cheap zoom-based thinning: with 496 stations always mounted as native Markers,
-  // render all of them (Expo Go/dev perf is fine at this count) but keep the list
-  // memoized so re-renders from selection changes don't reprocess the GeoJSON.
   const stationMarkers = useMemo(() => stations, []);
 
   return (
     <View style={styles.container}>
-      <MapView style={styles.map} initialRegion={NYC_REGION} showsUserLocation showsMyLocationButton>
+      <MapView
+        style={styles.map}
+        initialRegion={NYC_REGION}
+        showsUserLocation
+        showsMyLocationButton
+        showsCompass={false}
+        userInterfaceStyle="dark"
+      >
         <Geojson geojson={lines} strokeWidth={3} />
         {stationMarkers.map((station) => {
           const [lon, lat] = station.geometry.coordinates;
           const selected = selectedStopIds.has(station.properties.stopId);
           return (
             <Marker
-              key={station.properties.stopId}
+              key={`${station.properties.stopId}-${selected}`}
               coordinate={{ latitude: lat, longitude: lon }}
               title={station.properties.name}
-              pinColor={selected ? '#1E90FF' : '#555555'}
+              anchor={{ x: 0.5, y: 0.5 }}
+              tracksViewChanges={false}
               onPress={() => onToggleStation(station.properties)}
-            />
+            >
+              <StationMarker routes={station.properties.routes} selected={selected} />
+            </Marker>
           );
         })}
       </MapView>
+      <Compass />
     </View>
   );
 }
