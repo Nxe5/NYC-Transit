@@ -148,9 +148,11 @@ export default function StationDetailSheet({ station, expanded, onToggleExpand }
           )}
         </View>
         <View style={styles.headerRight}>
-          <Pressable onPress={handleStarPress} hitSlop={8}>
-            <Ionicons name={isSelected ? 'star' : 'star-outline'} size={22} color={isSelected ? theme.tint : theme.textMuted} />
-          </Pressable>
+          {expanded && (
+            <Pressable onPress={handleStarPress} hitSlop={8}>
+              <Ionicons name={isSelected ? 'star' : 'star-outline'} size={22} color={isSelected ? theme.tint : theme.textMuted} />
+            </Pressable>
+          )}
           <Ionicons name={expanded ? 'chevron-down' : 'chevron-up'} size={20} color={theme.textMuted} />
         </View>
       </Pressable>
