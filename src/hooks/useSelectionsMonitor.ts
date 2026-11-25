@@ -7,6 +7,7 @@ import { haversineMeters } from '@/geofencing/distanceEngine';
 import { getArrivalsForStops } from '@/api/subwayRealtime';
 import { feedGroupsForRouteIds } from '@/constants/mtaFeeds';
 import { getRailArrivalsForStop } from '@/api/railRealtime';
+import { getBusArrivalsForStop } from '@/api/busRealtime';
 import { presentNow } from '@/notifications/notifier';
 
 const POLL_INTERVAL_MS = 30_000;
@@ -37,6 +38,22 @@ async function nextMatchingArrival(
     const arrivals = await getArrivalsForStops(groups, childStopIds);
     const matching = arrivals
       .filter((a) => !trackRouteId || a.routeId === trackRouteId)
+      .sort((a, b) => a.arrivalEpochSeconds - b.arrivalEpochSeconds);
+    const next = matching[0];
+    if (!next) return null;
+    const route = station.properties.routes.find((r) => r.id === next.routeId);
+    return { routeId: next.routeId, routeName: route?.name ?? next.routeId, tripId: next.tripId, arrivalEpochSeconds: next.arrivalEpochSeconds };
+  }
+
+  if (station.properties.system === 'bus') {
+    const matchingDirectionIds = new Set(
+      station.properties.platforms.filter((p) => !trackDirection || p.compass === trackDirection).map((p) => p.directionId)
+    );
+    if (matchingDirectionIds.size === 0) return null;
+
+    const arrivals = await getBusArrivalsForStop(station.properties.rawStopId);
+    const matching = arrivals
+      .filter((a) => (!trackRouteId || a.routeId === trackRouteId) && matchingDirectionIds.has(a.directionId))
       .sort((a, b) => a.arrivalEpochSeconds - b.arrivalEpochSeconds);
     const next = matching[0];
     if (!next) return null;
