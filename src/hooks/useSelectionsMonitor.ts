@@ -1,0 +1,105 @@
+import { useEffect, useRef } from 'react';
+
+import { useSelectionsStore } from '@/store/selectionsStore';
+import { subwayStationById } from '@/data/subwayStations';
+import { useUserLocation } from '@/hooks/useUserLocation';
+import { haversineMeters } from '@/geofencing/distanceEngine';
+import { getArrivalsForStops } from '@/api/subwayRealtime';
+import { feedGroupsForRouteIds } from '@/constants/mtaFeeds';
+import { presentNow } from '@/notifications/notifier';
+
+const POLL_INTERVAL_MS = 30_000;
+const PROXIMITY_RESET_FACTOR = 1.5; // must move this far back out past the threshold before re-arming
+const SCHEDULE_COOLDOWN_MS = 15 * 60_000;
+
+function isWithinScheduleWindow(days: number[], start: string, end: string, now: Date): boolean {
+  if (!days.includes(now.getDay())) return false;
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return hhmm >= start && hhmm <= end;
+}
+
+/**
+ * Foreground-only monitoring loop (per the Expo Go geofencing constraint): checks
+ * proximity and scheduled-arrival conditions for every selection with that feature
+ * enabled, while this hook is mounted (i.e. while the app is open).
+ */
+export function useSelectionsMonitor() {
+  const selections = useSelectionsStore((s) => s.selections);
+  const configs = useSelectionsStore((s) => s.configs);
+  const location = useUserLocation();
+
+  const proximityArmed = useRef(new Map<string, boolean>());
+  const scheduleLastFired = useRef(new Map<string, { tripId: string; firedAt: number }>());
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function tick() {
+      const now = new Date();
+
+      for (const selection of selections) {
+        const config = configs[selection.stopId];
+        const station = subwayStationById.get(selection.stopId);
+        if (!config || !station) continue;
+
+        if (config.proximityEnabled && location.coords) {
+          const [lon, lat] = station.geometry.coordinates;
+          const distance = haversineMeters(location.coords, { latitude: lat, longitude: lon });
+          const armed = proximityArmed.current.get(selection.stopId) ?? true;
+          if (distance <= config.proximityThresholdMeters && armed) {
+            proximityArmed.current.set(selection.stopId, false);
+            presentNow('Approaching your stop', `You're near ${station.properties.name}.`);
+          } else if (distance > config.proximityThresholdMeters * PROXIMITY_RESET_FACTOR && !armed) {
+            proximityArmed.current.set(selection.stopId, true);
+          }
+        }
+
+        if (config.scheduleEnabled && isWithinScheduleWindow(config.scheduleDays, config.scheduleStart, config.scheduleEnd, now)) {
+          const routeIds = config.trackRouteId ? [config.trackRouteId] : station.properties.routes.map((r) => r.id);
+          const groups = feedGroupsForRouteIds(routeIds);
+          const childStopIds = new Set(
+            station.properties.platforms
+              .filter((p) => !config.trackDirection || p.compass === config.trackDirection)
+              .map((p) => `${p.stopId}${p.suffix}`)
+          );
+          if (groups.length === 0 || childStopIds.size === 0) continue;
+
+          try {
+            const arrivals = await getArrivalsForStops(groups, childStopIds);
+            const matching = arrivals
+              .filter((a) => !config.trackRouteId || a.routeId === config.trackRouteId)
+              .sort((a, b) => a.arrivalEpochSeconds - b.arrivalEpochSeconds);
+            const next = matching[0];
+            if (!next) continue;
+
+            const etaMinutes = (next.arrivalEpochSeconds * 1000 - Date.now()) / 60000;
+            if (etaMinutes < 0 || etaMinutes > config.scheduleThresholdMinutes) continue;
+
+            const last = scheduleLastFired.current.get(selection.stopId);
+            const onCooldown = last && last.tripId === next.tripId && Date.now() - last.firedAt < SCHEDULE_COOLDOWN_MS;
+            if (onCooldown) continue;
+
+            const route = station.properties.routes.find((r) => r.id === next.routeId);
+            scheduleLastFired.current.set(selection.stopId, { tripId: next.tripId, firedAt: Date.now() });
+            presentNow(
+              `${route?.name ?? next.routeId} train arriving soon`,
+              `${route?.name ?? next.routeId} at ${station.properties.name} is ${Math.round(etaMinutes)} min away.`
+            );
+          } catch {
+            // Feed hiccup - skip this tick, try again next poll.
+          }
+        }
+      }
+    }
+
+    tick();
+    const interval = setInterval(() => {
+      if (!cancelled) tick();
+    }, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selections, configs, location.coords]);
+}

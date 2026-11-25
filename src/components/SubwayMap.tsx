@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Geojson, Marker, type Region } from 'react-native-maps';
-import type { FeatureCollection, LineString, Point } from 'geojson';
+import type { FeatureCollection, LineString } from 'geojson';
 
 import linesGeoJson from '@/assets/gtfs-static/subway-lines.json';
-import stationsGeoJson from '@/assets/gtfs-static/subway-stations.json';
+import { subwayStations, type StationProperties } from '@/data/subwayStations';
+export type { StationProperties };
 import StationMarker from '@/components/StationMarker';
 import Compass from '@/components/Compass';
 import { useTheme } from '@/constants/theme';
@@ -16,18 +17,6 @@ const NYC_REGION: Region = {
   longitudeDelta: 0.35,
 };
 
-type Route = { id: string; color: string; name: string };
-type Platform = { stopId: string; suffix: 'N' | 'S'; compass: 'N' | 'E' | 'S' | 'W' };
-export type StationProperties = {
-  stopId: string;
-  memberStopIds: string[];
-  name: string;
-  routes: Route[];
-  platforms: Platform[];
-};
-type StationFeature = { type: 'Feature'; geometry: Point; properties: StationProperties };
-
-const stations = (stationsGeoJson as FeatureCollection<Point, StationProperties>).features as StationFeature[];
 const lines = linesGeoJson as FeatureCollection<LineString>;
 
 // Zoomed out (whole-city view, large latitudeDelta) -> tiny plain dots so the map
@@ -47,7 +36,7 @@ type Props = {
 
 export default function SubwayMap({ selectedStopIds, onToggleStation }: Props) {
   const theme = useTheme();
-  const stationMarkers = useMemo(() => stations, []);
+  const stationMarkers = useMemo(() => subwayStations, []);
   const [tier, setTier] = useState(() => tierForDelta(NYC_REGION.latitudeDelta));
 
   return (

@@ -1,10 +1,20 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { useTheme } from '@/constants/theme';
+import { useSelectionsStore } from '@/store/selectionsStore';
+import { useSelectionsMonitor } from '@/hooks/useSelectionsMonitor';
 
 export default function RootLayout() {
   const theme = useTheme();
+  const load = useSelectionsStore((s) => s.load);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useSelectionsMonitor();
 
   return (
     <>
