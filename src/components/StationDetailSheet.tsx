@@ -9,8 +9,10 @@ import RouteBullet from '@/components/RouteBullet';
 import type { Arrival } from '@/api/subwayRealtime';
 import { useSelectionsStore } from '@/store/selectionsStore';
 
-const COLLAPSED_HEIGHT = 112;
-const EXPANDED_HEIGHT = 420;
+export const SHEET_COLLAPSED_HEIGHT = 112;
+export const SHEET_EXPANDED_HEIGHT = 420;
+const COLLAPSED_HEIGHT = SHEET_COLLAPSED_HEIGHT;
+const EXPANDED_HEIGHT = SHEET_EXPANDED_HEIGHT;
 const COMPASS_ORDER = ['N', 'E', 'S', 'W'] as const;
 type Compass = (typeof COMPASS_ORDER)[number];
 

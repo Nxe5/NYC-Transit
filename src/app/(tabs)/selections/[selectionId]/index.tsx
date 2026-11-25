@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { useTheme } from '@/constants/theme';
 import { useSelectionsStore } from '@/store/selectionsStore';
-import { subwayStationById } from '@/data/subwayStations';
+import { getStationById } from '@/data/allStations';
 import RouteBullet from '@/components/RouteBullet';
 
 const COMPASS_ORDER = ['N', 'E', 'S', 'W'] as const;
@@ -27,7 +27,7 @@ export default function SelectionConfigScreen() {
   const theme = useTheme();
   const config = useSelectionsStore((s) => s.configs[selectionId]);
   const updateConfig = useSelectionsStore((s) => s.updateConfig);
-  const station = subwayStationById.get(selectionId);
+  const station = getStationById(selectionId);
 
   const [startText, setStartText] = useState(config?.scheduleStart ?? '07:00');
   const [endText, setEndText] = useState(config?.scheduleEnd ?? '09:00');

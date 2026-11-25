@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 
 import { useSelectionsStore } from '@/store/selectionsStore';
-import { subwayStationById } from '@/data/subwayStations';
+import { getStationById } from '@/data/allStations';
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { haversineMeters } from '@/geofencing/distanceEngine';
 import { getArrivalsForStops } from '@/api/subwayRealtime';
 import { feedGroupsForRouteIds } from '@/constants/mtaFeeds';
+import { getRailArrivalsForStop } from '@/api/railRealtime';
 import { presentNow } from '@/notifications/notifier';
 
 const POLL_INTERVAL_MS = 30_000;
@@ -16,6 +17,47 @@ function isWithinScheduleWindow(days: number[], start: string, end: string, now:
   if (!days.includes(now.getDay())) return false;
   const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   return hhmm >= start && hhmm <= end;
+}
+
+type NextMatch = { routeId: string; routeName: string; tripId: string; arrivalEpochSeconds: number } | null;
+
+async function nextMatchingArrival(
+  station: NonNullable<ReturnType<typeof getStationById>>,
+  trackRouteId: string | null,
+  trackDirection: string | null
+): Promise<NextMatch> {
+  if (station.properties.system === 'subway') {
+    const routeIds = trackRouteId ? [trackRouteId] : station.properties.routes.map((r) => r.id);
+    const groups = feedGroupsForRouteIds(routeIds);
+    const childStopIds = new Set(
+      station.properties.platforms.filter((p) => !trackDirection || p.compass === trackDirection).map((p) => `${p.stopId}${p.suffix}`)
+    );
+    if (groups.length === 0 || childStopIds.size === 0) return null;
+
+    const arrivals = await getArrivalsForStops(groups, childStopIds);
+    const matching = arrivals
+      .filter((a) => !trackRouteId || a.routeId === trackRouteId)
+      .sort((a, b) => a.arrivalEpochSeconds - b.arrivalEpochSeconds);
+    const next = matching[0];
+    if (!next) return null;
+    const route = station.properties.routes.find((r) => r.id === next.routeId);
+    return { routeId: next.routeId, routeName: route?.name ?? next.routeId, tripId: next.tripId, arrivalEpochSeconds: next.arrivalEpochSeconds };
+  }
+
+  // Rail: direction comes from each platform's precomputed inbound flag, not a child stop id.
+  const matchingInboundValues = new Set(
+    station.properties.platforms.filter((p) => !trackDirection || p.compass === trackDirection).map((p) => p.inbound)
+  );
+  if (matchingInboundValues.size === 0) return null;
+
+  const arrivals = await getRailArrivalsForStop(station.properties.system, station.properties.rawStopId);
+  const matching = arrivals
+    .filter((a) => (!trackRouteId || a.routeId === trackRouteId) && matchingInboundValues.has(a.inbound))
+    .sort((a, b) => a.arrivalEpochSeconds - b.arrivalEpochSeconds);
+  const next = matching[0];
+  if (!next) return null;
+  const route = station.properties.routes.find((r) => r.id === next.routeId);
+  return { routeId: next.routeId, routeName: route?.name ?? next.routeId, tripId: next.tripId, arrivalEpochSeconds: next.arrivalEpochSeconds };
 }
 
 /**
@@ -39,7 +81,7 @@ export function useSelectionsMonitor() {
 
       for (const selection of selections) {
         const config = configs[selection.stopId];
-        const station = subwayStationById.get(selection.stopId);
+        const station = getStationById(selection.stopId);
         if (!config || !station) continue;
 
         if (config.proximityEnabled && location.coords) {
@@ -55,21 +97,8 @@ export function useSelectionsMonitor() {
         }
 
         if (config.scheduleEnabled && isWithinScheduleWindow(config.scheduleDays, config.scheduleStart, config.scheduleEnd, now)) {
-          const routeIds = config.trackRouteId ? [config.trackRouteId] : station.properties.routes.map((r) => r.id);
-          const groups = feedGroupsForRouteIds(routeIds);
-          const childStopIds = new Set(
-            station.properties.platforms
-              .filter((p) => !config.trackDirection || p.compass === config.trackDirection)
-              .map((p) => `${p.stopId}${p.suffix}`)
-          );
-          if (groups.length === 0 || childStopIds.size === 0) continue;
-
           try {
-            const arrivals = await getArrivalsForStops(groups, childStopIds);
-            const matching = arrivals
-              .filter((a) => !config.trackRouteId || a.routeId === config.trackRouteId)
-              .sort((a, b) => a.arrivalEpochSeconds - b.arrivalEpochSeconds);
-            const next = matching[0];
+            const next = await nextMatchingArrival(station, config.trackRouteId, config.trackDirection);
             if (!next) continue;
 
             const etaMinutes = (next.arrivalEpochSeconds * 1000 - Date.now()) / 60000;
@@ -79,11 +108,10 @@ export function useSelectionsMonitor() {
             const onCooldown = last && last.tripId === next.tripId && Date.now() - last.firedAt < SCHEDULE_COOLDOWN_MS;
             if (onCooldown) continue;
 
-            const route = station.properties.routes.find((r) => r.id === next.routeId);
             scheduleLastFired.current.set(selection.stopId, { tripId: next.tripId, firedAt: Date.now() });
             presentNow(
-              `${route?.name ?? next.routeId} train arriving soon`,
-              `${route?.name ?? next.routeId} at ${station.properties.name} is ${Math.round(etaMinutes)} min away.`
+              `${next.routeName} train arriving soon`,
+              `${next.routeName} at ${station.properties.name} is ${Math.round(etaMinutes)} min away.`
             );
           } catch {
             // Feed hiccup - skip this tick, try again next poll.

@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 
 import { useTheme } from '@/constants/theme';
 import { useSelectionsStore } from '@/store/selectionsStore';
-import { subwayStationById } from '@/data/subwayStations';
+import { getStationById } from '@/data/allStations';
 import RouteBullet from '@/components/RouteBullet';
 
 const COMPASS_ORDER = ['N', 'E', 'S', 'W'] as const;
@@ -21,7 +21,7 @@ export default function SelectionsScreen() {
   const enriched = useMemo(
     () =>
       selections
-        .map((sel) => ({ sel, station: subwayStationById.get(sel.stopId) }))
+        .map((sel) => ({ sel, station: getStationById(sel.stopId) }))
         .filter((x): x is { sel: typeof selections[number]; station: NonNullable<typeof x.station> } => !!x.station),
     [selections]
   );

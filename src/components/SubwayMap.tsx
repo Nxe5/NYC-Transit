@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Geojson, Marker, type Region } from 'react-native-maps';
 import type { FeatureCollection, LineString } from 'geojson';
@@ -29,23 +29,35 @@ function tierForDelta(delta: number) {
   return { size: 20, simple: false };
 }
 
+export type SubwayMapHandle = { goToUserLocation: () => void };
+
 type Props = {
   selectedStopIds: Set<string>;
   onToggleStation: (station: StationProperties) => void;
+  userCoords: { latitude: number; longitude: number } | null;
 };
 
-export default function SubwayMap({ selectedStopIds, onToggleStation }: Props) {
+const SubwayMap = forwardRef<SubwayMapHandle, Props>(function SubwayMap({ selectedStopIds, onToggleStation, userCoords }, ref) {
   const theme = useTheme();
   const stationMarkers = useMemo(() => subwayStations, []);
   const [tier, setTier] = useState(() => tierForDelta(NYC_REGION.latitudeDelta));
+  const mapRef = useRef<MapView>(null);
+
+  useImperativeHandle(ref, () => ({
+    goToUserLocation: () => {
+      if (!userCoords) return;
+      mapRef.current?.animateToRegion({ ...userCoords, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 500);
+    },
+  }));
 
   return (
     <View style={styles.container}>
       <MapView
+        ref={mapRef}
         style={styles.map}
         initialRegion={NYC_REGION}
         showsUserLocation
-        showsMyLocationButton
+        showsMyLocationButton={false}
         showsCompass={false}
         userInterfaceStyle={theme.mode}
         onRegionChangeComplete={(region) => setTier(tierForDelta(region.latitudeDelta))}
@@ -77,7 +89,9 @@ export default function SubwayMap({ selectedStopIds, onToggleStation }: Props) {
       <Compass />
     </View>
   );
-}
+});
+
+export default SubwayMap;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

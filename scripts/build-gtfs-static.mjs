@@ -204,6 +204,7 @@ for (const members of membersByCluster.values()) {
     geometry: { type: 'Point', coordinates: [lon, lat] },
     properties: {
       stopId: representativeId,
+      system: 'subway',
       memberStopIds: members,
       name: meta.name,
       routes: combinedRoutesFor(members),

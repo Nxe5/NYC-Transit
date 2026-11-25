@@ -6,6 +6,7 @@ export type Route = { id: string; color: string; name: string };
 export type Platform = { stopId: string; suffix: 'N' | 'S'; compass: 'N' | 'E' | 'S' | 'W' };
 export type StationProperties = {
   stopId: string;
+  system: 'subway';
   memberStopIds: string[];
   name: string;
   routes: Route[];
